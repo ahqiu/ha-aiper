@@ -8,8 +8,10 @@ firmware V2.0.0), Albert's unit, on-network as `192.168.5.14` (MAC
 
 **Not viable as a general local-control integration for the X1, for two
 independent reasons.** Keep the cloud integration. The only path to the control
-people actually want (underwater start/stop) is BLE, which is a large RE effort
-the upstream integration does not attempt.
+people actually want (underwater start/stop) is BLE. The X1 does advertise
+connectable BLE while docked (HA sees it today), but at a marginal −87 dBm and
+with an undocumented GATT — so it is a reverse-engineering project, not an
+add-on, and still needs a poolside relay to reach the robot in the water.
 
 ## Why the cloud integration works the way it does
 
@@ -44,14 +46,43 @@ robot while it is docked and dry — exactly when you don't need to command it.
 Underwater control is why Aiper sells the **HydroComm Pro** base station (a
 BLE-to-surface relay); the robot itself talks **BLE** to that base, not Wi-Fi.
 
-## The only real local path, and its cost
+## BLE — confirmed present, but not a shortcut
 
-- **BLE GATT.** The app pairs the X1 over Bluetooth for setup, and underwater
-  control is BLE via HydroComm. A local HA integration that drives the X1
-  underwater would have to reverse-engineer that BLE service (characteristics,
-  the AT-over-BLE framing, any pairing/crypto) and run an ESPHome BLE proxy or
-  the HydroComm hardware poolside for range. Big effort, not started upstream,
-  and still needs a relay in/near the water to get signal depth.
+The X1 **actively advertises connectable BLE while docked**, and HA already
+receives it today. From the Bluetooth integration's advertisement history:
+
+| Field | Value |
+|-------|-------|
+| Name | `Aiper-Scuba X1-T1B52400866` |
+| BLE address | `10:00:3B:74:1F:EE` (the Wi-Fi MAC `…1F:EC` + 2, as ESP32 assigns) |
+| `connectable` | `true` |
+| Heard by | the living-room Apollo MSR-2 ESPHome BT proxy (`74:4D:BD:F8:FF:72`) |
+| RSSI | **−87 dBm** |
+| Service UUIDs / manufacturer data | **none in the advertisement** |
+
+Read that carefully — it is presence, not a control path:
+
+- **Signal is marginal.** −87 dBm is near the floor; a reliable GATT connection
+  wants roughly > −75 dBm. Only the living-room proxy hears it at all; the other
+  four (bathroom, bedroom, kitchen, fridge) hear nothing. The dock is outside in
+  `alfresco`, every proxy is indoors. A BT proxy **in range of the pool dock** is
+  a prerequisite before anything can hold a connection.
+- **The advertisement is bare.** No service UUIDs, no manufacturer data — the
+  GATT services (and therefore the control/AT-over-BLE characteristics) only
+  appear after connecting. Nothing is documented; it all has to be dumped and
+  reverse-engineered. No HA integration, the cloud `aiper` one included, speaks
+  this GATT.
+- **Still docked-only without hardware help.** BLE advertises only while docked
+  and dry, same as Wi-Fi. Underwater control needs a relay in/near the water —
+  that is exactly what Aiper's **HydroComm Pro** base station is (a BLE-to-surface
+  relay). A poolside ESPHome BT proxy gets you docked-range BLE, not underwater.
+
+So BLE is the **only** route to underwater control, but it is a project, not an
+add-on: (a) put a BT proxy within ~−75 dBm of the dock, (b) RE the GATT service,
+(c) for underwater, add a relay in/near the water.
+
+### Also present, lower value
+
 - **Telnet (23) / port 22222.** Possible local AT console, but auth-gated
   (`login_user:`) and unverified — and still Wi-Fi, so docked-only. Low value:
   docked-only control is no better than the cloud integration already gives.
@@ -64,4 +95,8 @@ BLE-to-surface relay); the robot itself talks **BLE** to that base, not Wi-Fi.
    is offline whenever it is in the pool.
 3. If underwater local control is genuinely wanted later, the only route is BLE
    RE + a poolside relay (ESPHome BT proxy or HydroComm). Scope it as its own
-   project; it is not a quick add-on.
+   project; it is not a quick add-on. Concrete first experiment: put an ESPHome
+   BT proxy near the pool dock to pull the X1's RSSI above ~−75 dBm (it is −87
+   from indoors today), then dump its GATT services while docked to see what the
+   control characteristics look like. That is the cheapest way to learn whether
+   the RE is tractable before committing to it.
