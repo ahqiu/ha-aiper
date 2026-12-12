@@ -81,6 +81,28 @@ So BLE is the **only** route to underwater control, but it is a project, not an
 add-on: (a) put a BT proxy within ~−75 dBm of the dock, (b) RE the GATT service,
 (c) for underwater, add a relay in/near the water.
 
+### How Aiper does underwater: acoustic, not RF
+
+Confirmed from Aiper's own X1 HydroComm setup/troubleshooting page: the
+**HydroComm** buoy carries an **acoustic (sonar-style) transducer** that talks to
+the submerged robot by **sound through the water** — the one medium 2.4 GHz
+cannot cross. The buoy then bridges to the app over normal 2.4 GHz Wi-Fi / BLE in
+air. Full chain:
+
+> robot ⟷ **acoustic** ⟷ surface buoy ⟷ **Wi-Fi / BLE** ⟷ app
+
+This is why the buoy only floats on the surface with no cable down to the robot:
+the water leg is acoustic, not wired and not RF. The acoustic link is inherently
+**low-bandwidth** — it carries live status, alerts and stop/direction commands
+only, never video or a live map. Aiper publishes no frequency, range or data
+rate for it.
+
+Implication: there is **no hobbyist shortcut to underwater control**. Reverse-
+engineering a proprietary acoustic protocol and building a matching transducer is
+a far harder project than BLE GATT RE, so **HydroComm is the only practical
+underwater link**. This does not change the docked-BLE finding above — that route
+is unaffected; it is simply still docked-only.
+
 ### Also present, lower value
 
 - **Telnet (23) / port 22222.** Possible local AT console, but auth-gated
